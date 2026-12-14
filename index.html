@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Rune Runner</title>
+<style>
+  :root {
+    --lcd: #b6c49a;
+    --lcd-frost: #a8bdb8;
+    --ink: #1f2a17;
+    --mid: #6f7d58;
+    --case: #2d3436;
+    --case-light: #3d4648;
+    --accent: #d9a441;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #1b1f20;
+    color: var(--ink);
+    font-family: "Courier New", ui-monospace, monospace;
+    user-select: none; -webkit-user-select: none;
+  }
+  body { display: flex; justify-content: center; align-items: flex-start; }
+  .device {
+    width: 100%; max-width: 440px;
+    margin: 12px; padding: 16px 16px 20px;
+    background: linear-gradient(180deg, var(--case-light), var(--case));
+    border-radius: 28px 28px 40px 40px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .brand {
+    text-align: center; color: #c9cfc9; letter-spacing: 4px;
+    font-size: 12px; margin-bottom: 10px; font-weight: bold;
+  }
+  .screen {
+    position: relative;
+    background: var(--lcd);
+    border: 6px solid #141818;
+    border-radius: 8px;
+    padding: 8px;
+    transition: background .3s;
+  }
+  .screen.frost { background: var(--lcd-frost); }
+  .hud {
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: bold; font-size: 14px; margin-bottom: 6px; min-height: 18px;
+  }
+  #board {
+    display: block; width: 100%; aspect-ratio: 1 / 1;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    touch-action: none;
+  }
+  .board-wrap { position: relative; border: 2px solid var(--ink); }
+  .board-wrap.wrap { border-style: dashed; }
+  .ability {
+    margin-top: 6px; height: 18px; position: relative;
+    border: 2px solid var(--ink); font-size: 11px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ability .fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 100%;
+    background: var(--mid); opacity: .55; transition: width .1s linear;
+  }
+  .ability span { position: relative; }
+
+  .overlay {
+    position: absolute; inset: 0;
+    background: rgba(182,196,154,.96);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 12px; text-align: center; gap: 8px;
+  }
+  .screen.frost .overlay { background: rgba(168,189,184,.96); }
+  .overlay.hidden { display: none; }
+  .overlay h1 { margin: 0; font-size: 26px; letter-spacing: 2px; }
+  .overlay h2 { margin: 0; font-size: 20px; }
+  .overlay p { margin: 0; font-size: 13px; }
+  .heroes { display: flex; gap: 6px; width: 100%; }
+  .hero {
+    flex: 1; border: 2px solid var(--ink); background: transparent;
+    padding: 6px 4px; cursor: pointer; font: inherit; color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .hero canvas { width: 42px; height: 42px; image-rendering: pixelated; }
+  .hero .name { font-weight: bold; font-size: 12px; }
+  .hero .desc { font-size: 10px; line-height: 1.2; }
+  .hero.selected { background: var(--ink); color: var(--lcd); }
+  .btn {
+    font: inherit; font-weight: bold; font-size: 15px;
+    background: var(--ink); color: var(--lcd);
+    border: none; padding: 8px 18px; cursor: pointer; letter-spacing: 1px;
+  }
+  .btn.ghost { background: transparent; color: var(--ink); border: 2px solid var(--ink); font-size: 12px; padding: 5px 10px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .small { font-size: 11px !important; opacity: .85; }
+
+  .controls {
+    margin-top: 16px; display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center; gap: 12px;
+  }
+  .dpad {
+    display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 54px);
+    gap: 4px; justify-self: start;
+  }
+  .key {
+    background: #4a5355; color: #dfe4df; border: none; border-radius: 12px;
+    font-size: 20px; cursor: pointer; touch-action: manipulation;
+    box-shadow: 0 3px 0 #1c2122;
+  }
+  .key:active, .key.pressed { transform: translateY(2px); box-shadow: 0 1px 0 #1c2122; }
+  .dpad .up { grid-column: 2; grid-row: 1; }
+  .dpad .left { grid-column: 1; grid-row: 2; }
+  .dpad .right { grid-column: 3; grid-row: 2; }
+  .dpad .down { grid-column: 2; grid-row: 3; }
+  .side { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .key.round {
+    width: 76px; height: 76px; border-radius: 50%;
+    background: var(--accent); color: #2b1d05; font-size: 13px; font-weight: bold;
+    box-shadow: 0 4px 0 #7a5a1c;
+  }
+  .key.small-key { width: 76px; height: 34px; font-size: 12px; }
+  .help { color: #8f9a95; font-size: 11px; text-align: center; margin-top: 12px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="device">
+  <div class="brand">RUNE RUNNER</div>
+  <div class="screen" id="screen">
+    <div class="hud">
+      <span id="score">0000</span>
+      <span id="heroName">-</span>
+      <span id="best">HI 0000</span>
+    </div>
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="board" width="160" height="160"></canvas>
+    </div>
+    <div class="ability" id="abilityBar">
+      <div class="fill" id="abilityFill"></div>
+      <span id="abilityText">ABILITY</span>
+    </div>
+
+    <!-- Menu -->
+    <div class="overlay" id="menu">
+      <h1>RUNE RUNNER</h1>
+      <p>Choose your hero</p>
+      <div class="heroes" id="heroList"></div>
+      <div class="row">
+        <button class="btn ghost" id="wallsBtn">WALLS: ON</button>
+        <button class="btn ghost" id="soundBtn">SOUND: ON</button>
+      </div>
+      <button class="btn" id="startBtn">START</button>
+    </div>
+
+    <!-- Paused -->
+    <div class="overlay hidden" id="pausedOv">
+      <h2>PAUSED</h2>
+      <button class="btn" id="resumeBtn">RESUME</button>
+      <button class="btn ghost" id="quitBtn">MENU</button>
+    </div>
+
+    <!-- Game over -->
+    <div class="overlay hidden" id="overOv">
+      <h2 id="overTitle">GAME OVER</h2>
+      <p id="overScore">SCORE 0</p>
+      <p id="overBest" class="small"></p>
+      <button class="btn" id="againBtn">PLAY AGAIN</button>
+      <button class="btn ghost" id="menuBtn">CHANGE HERO</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="dpad">
+      <button class="key up" data-dir="up" aria-label="Up">▲</button>
+      <button class="key left" data-dir="left" aria-label="Left">◀</button>
+      <button class="key right" data-dir="right" aria-label="Right">▶</button>
+      <button class="key down" data-dir="down" aria-label="Down">▼</button>
+    </div>
+    <div class="side">
+      <button class="key round" id="abilityKey">SKILL</button>
+      <button class="key small-key" id="pauseKey">PAUSE</button>
+    </div>
+  </div>
+  <div class="help">Arrows / WASD to move · Space for skill · P to pause<br>Or swipe on the screen</div>
+</div>
+
+<script>
+(() => {
+  // ---------- Config ----------
+  const COLS = 20, ROWS = 20, CELL = 8;      // 8px cells: 7px sprite + 1px gap
+  const COLORS = { ink: '#1f2a17', mid: '#6f7d58' };
+
+  // ---------- Pixel sprites (7x7) ----------
+  const SPRITES = {
+    knight: [
+      "...X...",
+      "..XXX..",
+      ".XXXXX.",
+      ".X.X.X.",
+      ".XXXXX.",
+      "..X.X..",
+      ".XX.XX.",
+    ],
+    witch: [
+      "...X...",
+      "..XX...",
+      "..XXX..",
+      "XXXXXXX",
+      ".X.X.X.",
+      ".XXXXX.",
+      "..XXX..",
+    ],
+    ranger: [
+      ".XXXXX.",
+      "XX...XX",
+      "X.X.X.X",
+      "X.....X",
+      "XX.X.XX",
+      ".XXXXX.",
+      "..X.X..",
+    ],
+    creep: [
+      "..XXX..",
+      ".XXXXX.",
+      "XX.X.XX",
+      "XXXXXXX",
+      ".XXXXX.",
+      ".X...X.",
+      ".......",
+    ],
+    rune: [
+      "...X...",
+      "..XXX..",
+      ".XX.XX.",
+      "XX...XX",
+      ".XX.XX.",
+      "..XXX..",
+      "...X...",
+    ],
+    bounty: [
+      "..XXX..",
+      "...X...",
+      ".XXXXX.",
+      "XX.X.XX",
+      "XXX.XXX",
+      "XX.X.XX",
+      ".XXXXX.",
+    ],
+  };
+
+  // ---------- Heroes ----------
+  const HEROES = [
+    {
+      id: 'knight', name: 'EMBER KNIGHT', skill: 'FLAME SHIELD',
+      desc: 'Pass through your own tail for 3s',
+      cooldown: 15000, duration: 3000,
+    },
+    {
+      id: 'witch', name: 'FROST WITCH', skill: 'FROST TIME',
+      desc: 'Slow down time for 4s',
+      cooldown: 15000, duration: 4000,
+    },
+    {
+      id: 'ranger', name: 'STORM RANGER', skill: 'BLINK',
+      desc: 'Dash up to 4 cells forward',
+      cooldown: 8000, duration: 0,
+    },
+  ];
+
+  const DIRS = {
+    up: { x: 0, y: -1 }, down: { x: 0, y: 1 },
+    left: { x: -1, y: 0 }, right: { x: 1, y: 0 },
+  };
+
+  // ---------- Storage (safe) ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('runeRunner.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('runeRunner.' + k, JSON.stringify(v)); } catch {} },
+  };
+
+  // ---------- Elements ----------
+  const $ = id => document.getElementById(id);
+  const canvas = $('board'), ctx = canvas.getContext('2d');
+  const screenEl = $('screen');
+
+  // ---------- Settings ----------
+  let heroIndex = store.get('hero', 0);
+  let walls = store.get('walls', true);
+  let soundOn = store.get('sound', true);
+  let best = store.get('best', 0);
+
+  // ---------- Game state ----------
+  let state = 'menu'; // menu | playing | paused | over
+  let snake, dir, queue, rune, bounty, score, runesEaten;
+  let gameTime, lastTick, abilityReadyAt, shieldUntil, slowUntil, lastFrame;
+
+  // ---------- Sound ----------
+  let audio;
+  function beep(freq = 440, ms = 60, type = 'square', vol = 0.05) {
+    if (!soundOn) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.value = vol;
+      o.connect(g); g.connect(audio.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + ms / 1000);
+      o.stop(audio.currentTime + ms / 1000 + 0.02);
+    } catch {}
+  }
+
+  // ---------- Drawing ----------
+  function drawSprite(c, name, cx, cy, color, scale = 1) {
+    const s = SPRITES[name];
+    c.fillStyle = color;
+    for (let y = 0; y < 7; y++)
+      for (let x = 0; x < 7; x++)
+        if (s[y][x] === 'X') c.fillRect(cx + x * scale, cy + y * scale, scale, scale);
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!snake) return;
+
+    // faint grid dots
+    ctx.fillStyle = 'rgba(31,42,23,.12)';
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++)
+        ctx.fillRect(x * CELL + 3, y * CELL + 3, 1, 1);
+
+    if (rune) drawSprite(ctx, 'rune', rune.x * CELL, rune.y * CELL, COLORS.ink);
+
+    if (bounty) {
+      const ticksLeft = bounty.expires - tickCount;
+      if (ticksLeft > 12 || tickCount % 2 === 0)
+        drawSprite(ctx, 'bounty', bounty.x * CELL, bounty.y * CELL, COLORS.ink);
+    }
+
+    for (let i = snake.length - 1; i >= 1; i--)
+      drawSprite(ctx, 'creep', snake[i].x * CELL, snake[i].y * CELL, COLORS.ink);
+
+    const shielded = gameTime < shieldUntil;
+    const headColor = shielded && Math.floor(gameTime / 120) % 2 ? COLORS.mid : COLORS.ink;
+    drawSprite(ctx, HEROES[heroIndex].id, snake[0].x * CELL, snake[0].y * CELL, headColor);
+  }
+
+  function updateHud() {
+    $('score').textContent = String(score || 0).padStart(4, '0');
+    $('best').textContent = 'HI ' + String(best).padStart(4, '0');
+    $('heroName').textContent = HEROES[heroIndex].name;
+
+    const h = HEROES[heroIndex];
+    const fill = $('abilityFill'), text = $('abilityText');
+    if (state !== 'playing' && state !== 'paused') {
+      fill.style.width = '100%';
+      text.textContent = h.skill;
+      return;
+    }
+    const remaining = Math.max(0, abilityReadyAt - gameTime);
+    fill.style.width = (100 - (remaining / h.cooldown) * 100) + '%';
+    text.textContent = remaining > 0 ? `${h.skill} ${Math.ceil(remaining / 1000)}s` : `${h.skill} READY`;
+    screenEl.classList.toggle('frost', gameTime < slowUntil);
+  }
+
+  // ---------- Game logic ----------
+  let tickCount = 0;
+
+  function freeCell() {
+    const occupied = new Set(snake.map(p => p.x + ',' + p.y));
+    if (rune) occupied.add(rune.x + ',' + rune.y);
+    if (bounty) occupied.add(bounty.x + ',' + bounty.y);
+    const free = [];
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++)
+        if (!occupied.has(x + ',' + y)) free.push({ x, y });
+    return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+  }
+
+  function newGame() {
+    const cx = Math.floor(COLS / 2), cy = Math.floor(ROWS / 2);
+    snake = [{ x: cx, y: cy }, { x: cx - 1, y: cy }, { x: cx - 2, y: cy }];
+    dir = DIRS.right; queue = [];
+    rune = null; bounty = null;
+    score = 0; runesEaten = 0; tickCount = 0;
+    gameTime = 0; lastTick = 0;
+    abilityReadyAt = 0; shieldUntil = -1; slowUntil = -1;
+    rune = freeCell();
+    $('boardWrap').classList.toggle('wrap', !walls);
+    screenEl.classList.remove('frost');
+    setState('playing');
+    lastFrame = performance.now();
+    beep(660, 80); setTimeout(() => beep(880, 80), 90);
+  }
+
+  function tickInterval() {
+    let base = Math.max(75, 170 - (snake.length - 3) * 4);
+    if (gameTime < slowUntil) base *= 2;
+    return base;
+  }
+
+  // Where would the head go next? Returns {x, y, dead}
+  function peekNext(d) {
+    const h = snake[0];
+    let x = h.x + d.x, y = h.y + d.y;
+    if (walls) {
+      if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return { x, y, dead: true };
+    } else {
+      x = (x + COLS) % COLS; y = (y + ROWS) % ROWS;
+    }
+    const eating = (rune && rune.x === x && rune.y === y);
+    const shielded = gameTime < shieldUntil;
+    if (!shielded) {
+      // tail tip moves away this tick unless we're eating
+      const body = eating ? snake : snake.slice(0, -1);
+      if (body.some(p => p.x === x && p.y === y)) return { x, y, dead: true };
+    }
+    return { x, y, dead: false };
+  }
+
+  function step() {
+    if (queue.length) dir = queue.shift();
+    const n = peekNext(dir);
+    if (n.dead) return gameOver();
+    moveTo(n.x, n.y);
+  }
+
+  function moveTo(x, y) {
+    tickCount++;
+    snake.unshift({ x, y });
+    let grew = false;
+
+    if (rune && rune.x === x && rune.y === y) {
+      grew = true;
+      runesEaten++;
+      score += 10;
+      beep(990, 50);
+      rune = freeCell();
+      if (!rune) return win();
+      if (runesEaten % 5 === 0 && !bounty) {
+        const c = freeCell();
+        if (c) bounty = { ...c, expires: tickCount + 45 };
+      }
+    }
+    if (!grew) snake.pop();
+
+    if (bounty && bounty.x === x && bounty.y === y) {
+      const left = bounty.expires - tickCount;
+      score += 20 + left * 2;
+      bounty = null;
+      beep(523, 60); setTimeout(() => beep(784, 60), 70); setTimeout(() => beep(1046, 90), 140);
+    } else if (bounty && tickCount >= bounty.expires) {
+      bounty = null;
+    }
+
+    if (score > best) { best = score; store.set('best', best); }
+  }
+
+  function useAbility() {
+    if (state !== 'playing' || gameTime < abilityReadyAt) return;
+    const h = HEROES[heroIndex];
+    if (h.id === 'knight') {
+      shieldUntil = gameTime + h.duration;
+      beep(300, 150, 'sawtooth');
+    } else if (h.id === 'witch') {
+      slowUntil = gameTime + h.duration;
+      beep(1400, 200, 'triangle');
+    } else if (h.id === 'ranger') {
+      if (queue.length) dir = queue.shift();
+      let moved = 0;
+      for (let i = 0; i < 4; i++) {
+        const n = peekNext(dir);
+        if (n.dead) break;          // stop safely before a wall or your tail
+        moveTo(n.x, n.y);
+        moved++;
+        if (state !== 'playing') break;
+      }
+      if (moved === 0) return;      // nothing happened, keep the cooldown
+      beep(1200, 40); setTimeout(() => beep(1600, 40), 40);
+      lastTick = gameTime;
+    }
+    abilityReadyAt = gameTime + h.cooldown;
+  }
+
+  function gameOver() {
+    setState('over');
+    beep(200, 300, 'sawtooth', 0.06);
+    $('overTitle').textContent = 'GAME OVER';
+    $('overScore').textContent = 'SCORE ' + score;
+    $('overBest').textContent = score >= best && score > 0 ? 'NEW HIGH SCORE!' : 'BEST ' + best;
+  }
+
+  function win() {
+    setState('over');
+    $('overTitle').textContent = 'YOU WIN!';
+    $('overScore').textContent = 'SCORE ' + score;
+    $('overBest').textContent = 'The whole map is yours.';
+  }
+
+  function setState(s) {
+    state = s;
+    $('menu').classList.toggle('hidden', s !== 'menu');
+    $('pausedOv').classList.toggle('hidden', s !== 'paused');
+    $('overOv').classList.toggle('hidden', s !== 'over');
+    $('pauseKey').textContent = s === 'paused' ? 'RESUME' : 'PAUSE';
+    updateHud();
+  }
+
+  function togglePause() {
+    if (state === 'playing') setState('paused');
+    else if (state === 'paused') { lastFrame = performance.now(); setState('playing'); }
+  }
+
+  function turn(name) {
+    if (state !== 'playing') return;
+    const d = DIRS[name];
+    const last = queue.length ? queue[queue.length - 1] : dir;
+    if (d === last) return;
+    if (d.x === -last.x && d.y === -last.y) return; // can't reverse
+    if (queue.length < 2) queue.push(d);
+  }
+
+  // ---------- Main loop ----------
+  function frame(now) {
+    if (state === 'playing') {
+      const dt = Math.min(100, now - lastFrame);
+      gameTime += dt;
+      while (state === 'playing' && gameTime - lastTick >= tickInterval()) {
+        lastTick += tickInterval();
+        step();
+      }
+    }
+    lastFrame = now;
+    render();
+    updateHud();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Menu ----------
+  function buildHeroList() {
+    const list = $('heroList');
+    list.innerHTML = '';
+    HEROES.forEach((h, i) => {
+      const b = document.createElement('button');
+      b.className = 'hero' + (i === heroIndex ? ' selected' : '');
+      const c = document.createElement('canvas');
+      c.width = 7; c.height = 7;
+      drawSprite(c.getContext('2d'), h.id, 0, 0, i === heroIndex ? '#b6c49a' : COLORS.ink);
+      b.appendChild(c);
+      b.insertAdjacentHTML('beforeend',
+        `<span class="name">${h.name}</span><span class="desc">${h.skill}<br>${h.desc}</span>`);
+      b.onclick = () => { heroIndex = i; store.set('hero', i); buildHeroList(); updateHud(); beep(700, 40); };
+      list.appendChild(b);
+    });
+  }
+
+  function refreshToggles() {
+    $('wallsBtn').textContent = 'WALLS: ' + (walls ? 'ON' : 'OFF');
+    $('soundBtn').textContent = 'SOUND: ' + (soundOn ? 'ON' : 'OFF');
+  }
+
+  $('wallsBtn').onclick = () => { walls = !walls; store.set('walls', walls); refreshToggles(); };
+  $('soundBtn').onclick = () => { soundOn = !soundOn; store.set('sound', soundOn); refreshToggles(); beep(700, 40); };
+  $('startBtn').onclick = newGame;
+  $('againBtn').onclick = newGame;
+  $('menuBtn').onclick = () => { snake = null; setState('menu'); };
+  $('quitBtn').onclick = () => { snake = null; setState('menu'); };
+  $('resumeBtn').onclick = togglePause;
+  $('pauseKey').onclick = togglePause;
+  $('abilityKey').onclick = useAbility;
+
+  // ---------- Input ----------
+  document.querySelectorAll('[data-dir]').forEach(b => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); turn(b.dataset.dir); });
+  });
+
+  const KEYMAP = {
+    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+    ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  };
+  document.addEventListener('keydown', e => {
+    if (KEYMAP[e.code]) { e.preventDefault(); turn(KEYMAP[e.code]); }
+    else if (e.code === 'Space') {
+      e.preventDefault();
+      if (state === 'playing') useAbility();
+      else if (state === 'menu' || state === 'over') newGame();
+    }
+    else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+    else if (e.code === 'Enter' && (state === 'menu' || state === 'over')) newGame();
+  });
+
+  // Swipe on the screen area
+  let touchStart = null;
+  const swipeArea = $('boardWrap');
+  swipeArea.addEventListener('touchstart', e => {
+    const t = e.touches[0]; touchStart = { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  swipeArea.addEventListener('touchmove', e => {
+    if (!touchStart) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+    turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+    touchStart = { x: t.clientX, y: t.clientY };
+  }, { passive: false });
+  swipeArea.addEventListener('touchend', () => { touchStart = null; });
+
+  // Auto-pause when the tab is hidden
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state === 'playing') setState('paused');
+  });
+
+  // ---------- Start ----------
+  if (heroIndex < 0 || heroIndex >= HEROES.length) heroIndex = 0;
+  buildHeroList();
+  refreshToggles();
+  setState('menu');
+  requestAnimationFrame(t => { lastFrame = t; frame(t); });
+})();
+</script>
+</body>
+</html>
