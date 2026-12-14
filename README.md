@@ -1,25 +1,28 @@
 # Rune Runner
 
-A small retro snake game in the style of old mobile phone games, with fantasy heroes.
+A colorful snake-style arcade game with fantasy heroes and tower defense.
 
-Lead your hero around the map, collect runes, and grow a line of creeps behind you.
-Don't hit the walls or your own tail!
+Enemy creeps march in from the edges toward your two towers. Lead your hero around
+the map and eat them before they get there: every creep you eat joins your line.
+Your towers fire cannonballs at the creeps, so watch the red target markers and
+dodge! A cannonball to your hero costs a heart; one hitting your line cuts it.
+Eat creeps quickly in a row for a combo multiplier.
 
 ## Heroes
 
 | Hero | Skill | Effect |
 |------|-------|--------|
-| Ember Knight | Flame Shield | Pass through your own tail for 3 seconds |
-| Frost Witch | Frost Time | Slow down time for 4 seconds |
-| Storm Ranger | Blink | Dash up to 4 cells forward instantly |
+| Ember Knight | Flame Shield | Immune to cannonballs and your own tail for 3 seconds |
+| Frost Witch | Frost Nova | Freeze every enemy creep for 4 seconds |
+| Storm Ranger | Arrow Volley | Shoot 3 cells ahead and catch every creep there |
 
-Every 5 runes a bounty bag appears for a short time. Grab it fast for bonus points!
+You lose if your hero crashes, runs out of hearts, or both towers fall. Every 25 seconds a new, faster wave begins.
 
 ## Controls
 
 - **Move:** arrow keys / WASD, swipe on the screen, or the on-screen buttons
-- **Skill:** Space or the orange SKILL button
-- **Pause:** P or the PAUSE button
+- **Skill:** Space or the orange skill button
+- **Pause:** P or the pause button
 
 ## How to play
 
