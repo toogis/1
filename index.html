@@ -307,6 +307,26 @@
   let state = 'menu';                 // menu | playing | paused | dying | over
   let C = 30, dpr = 1, W = 0, H = 0;  // cell size in CSS px, board size
   let bg = null;
+  const spriteCache = new Map();
+  // Draw a character once into a small offscreen image, then reuse it every frame.
+  function sprite(key, r, draw) {
+    let s = spriteCache.get(key);
+    if (!s) {
+      const size = Math.ceil(r * 4.6);
+      s = document.createElement('canvas');
+      s.width = s.height = Math.ceil(size * dpr);
+      const g = s.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw(g, size / 2, size / 2);
+      s.size = size;
+      spriteCache.set(key, s);
+    }
+    return s;
+  }
+  function blit(s, x, y, scale = 1) {
+    const w = s.size * scale;
+    ctx.drawImage(s, x - w / 2, y - w / 2, w, w);
+  }
   let snake = null, prev = [], dir, queue = [], pendingGrow = 0;
   let creeps = [], towers = [], balls = [], particles = [], floaters = [], arrows = [];
   let score = 0, hearts = MAX_HEARTS, eaten = 0, wave = 1, combo = 0, comboUntil = 0;
@@ -380,6 +400,7 @@
     W = COLS * C; H = ROWS * C;
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    spriteCache.clear();
     buildBackground();
   }
 
@@ -648,7 +669,7 @@
   // =====================================================
   //  GAME LOGIC
   // =====================================================
-  const tickInterval = () => Math.max(78, 138 - (snake.length - 3) * 2.5);
+  const tickInterval = () => Math.max(72, 125 - (snake.length - 3) * 2.5);
   const creepInterval = () => Math.max(300, 640 - (wave - 1) * 40);
   const spawnInterval = () => Math.max(520, 1900 - (wave - 1) * 170);
 
@@ -941,10 +962,15 @@
       const x = lerp(c.px, c.x, mp), y = lerp(c.py, c.y, mp);
       const hop = Math.sin(mp * Math.PI) * C * 0.14;
       const spawnScale = clamp((gameTime - c.born) / 250, 0, 1);
-      items.push({ y: (y + 0.5) * C, draw: () => drawEnemy(ctx, (x + 0.5) * C, (y + 0.5) * C - hop, C * 0.36 * (0.4 + spawnScale * 0.6), c.fx, c.fy, frozen, t) });
+      items.push({ y: (y + 0.5) * C, draw: () => {
+        const r = C * 0.36;
+        blit(sprite(`e${c.fx}${c.fy}${frozen ? 1 : 0}`, r, (g, cx, cy) => drawEnemy(g, cx, cy, r, c.fx, c.fy, frozen)),
+          (x + 0.5) * C, (y + 0.5) * C - hop, 0.4 + spawnScale * 0.6);
+      } });
     }
     if (snake && snake.length) {
-      const p = state === 'playing' || state === 'paused' ? clamp((gameTime - lastTick) / tickInterval(), 0, 1) : 1;
+      const raw = state === 'playing' || state === 'paused' ? clamp((gameTime - lastTick) / tickInterval() / 0.5, 0, 1) : 1;
+      const p = 1 - (1 - raw) * (1 - raw); // ease-out slide
       const pos = snake.map((s, i) => {
         const from = prev[i] || s;
         return { x: lerp(from.x, s.x, p), y: lerp(from.y, s.y, p) };
@@ -962,14 +988,19 @@
               gr.addColorStop(0, 'rgba(255,200,40,0)'); gr.addColorStop(0.7, `rgba(255,120,0,${0.5 * fl})`); gr.addColorStop(1, 'rgba(255,60,0,0)');
               ctx.fillStyle = gr; circle(ctx, x, y, C * 0.85); ctx.fill();
             }
-            if (!blink) drawHero(ctx, x, y, C * 0.44, hero().id, dir.x, dir.y, gameTime);
+            if (!blink) {
+              const r = C * 0.44, id = hero().id;
+              blit(sprite(`h${id}${dir.x}${dir.y}`, r, (g, cx, cy) => drawHero(g, cx, cy, r, id, dir.x, dir.y, 0)), x, y);
+            }
           } });
         } else {
           const ahead = pos[i - 1];
           let dx = ahead.x - q.x, dy = ahead.y - q.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
           items.push({ y: (q.y + 0.5) * C, draw: () => {
             if (shielded) { ctx.fillStyle = 'rgba(255,140,0,.35)'; circle(ctx, (q.x + 0.5) * C, (q.y + 0.5) * C, C * 0.5); ctx.fill(); }
-            drawAlly(ctx, (q.x + 0.5) * C, (q.y + 0.5) * C, C * 0.33, dx, dy);
+            const ax = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0, ay = ax ? 0 : Math.sign(dy);
+            const r = C * 0.33;
+            blit(sprite(`a${ax}${ay}`, r, (g, cx, cy) => drawAlly(g, cx, cy, r, ax, ay)), (q.x + 0.5) * C, (q.y + 0.5) * C);
           } });
         }
       }
@@ -1154,7 +1185,14 @@
     const d = DIRS[name];
     const last = queue.length ? queue[queue.length - 1] : dir;
     if (d === last || (d.x === -last.x && d.y === -last.y)) return;
-    if (queue.length < 2) queue.push(d);
+    if (queue.length >= 2) return;
+    queue.push(d);
+    // Turn right away instead of waiting for the next step,
+    // unless the hero only just moved (that would make it jump too fast).
+    if (queue.length === 1 && gameTime - lastTick >= tickInterval() * 0.3) {
+      lastTick = gameTime;
+      step();
+    }
   }
 
   document.querySelectorAll('[data-dir]').forEach(b =>
@@ -1182,7 +1220,7 @@
     e.preventDefault();
     const t = e.touches[0];
     const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
     turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
     touchStart = { x: t.clientX, y: t.clientY };
   }, { passive: false });
