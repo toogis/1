@@ -18,11 +18,20 @@ Eat creeps quickly in a row for a combo multiplier.
 
 You lose if your hero crashes, runs out of hearts, or both towers fall. Every 25 seconds a new, faster wave begins.
 
+## Skill upgrades
+
+At 250, 750 and 2250 points the game pauses and you pick an upgrade for your hero's skill:
+a longer effect, a shorter cooldown, or a one-time special power
+(Heat Wave, Frostbite or Wide Volley, depending on the hero).
+
+Your best score is saved in your browser, so it is still there next time you play.
+
 ## Controls
 
 - **Move:** arrow keys / WASD, swipe on the screen, or the on-screen buttons
 - **Skill:** Space or the orange skill button
 - **Pause:** P or the pause button
+- **Pick an upgrade:** tap it, or press 1, 2 or 3
 
 ## How to play
 

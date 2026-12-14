@@ -39,6 +39,8 @@
     white-space: nowrap;
   }
   .pill small { font-size: 11px; color: #ffd76a; }
+  .pill .sep { width: 2px; align-self: stretch; background: rgba(255,255,255,.15); margin: 2px 2px; }
+  @media (max-width: 400px) { .pill { font-size: 15px; padding: 4px 9px; gap: 4px; } .pill small { font-size: 10px; } .hearts svg { width: 17px; height: 17px; } }
   .grow { flex: 1; }
   .hearts { display: flex; gap: 2px; }
   .hearts svg { width: 20px; height: 20px; fill: #ff4d5e; stroke: #7a0d18; stroke-width: 2; filter: drop-shadow(0 1px 0 rgba(0,0,0,.4)); transition: transform .2s; }
@@ -133,6 +135,26 @@
   .stat { background: rgba(90,58,22,.12); border-radius: 12px; padding: 6px 4px; }
   .stat b { display: block; font-family: var(--font); font-size: 24px; color: #5a3a16; font-weight: 400; }
   .stat span { font-size: 11px; font-weight: 800; }
+  .upgs { display: grid; gap: 8px; width: 100%; }
+  .upg {
+    font: inherit; color: #4a2c0a; cursor: pointer; text-align: left;
+    display: grid; grid-template-columns: 44px minmax(0,1fr); align-items: center; gap: 10px;
+    background: linear-gradient(#fffaf0, #ecd6a8);
+    border: 3px solid #a07a45; border-radius: 14px; padding: 8px 10px;
+    box-shadow: 0 4px 0 #a07a45; min-height: 64px;
+  }
+  .upg:hover, .upg:focus-visible { background: linear-gradient(#fff3b0, #ffc94a); border-color: #c26a00; outline: none; }
+  .upg:active { transform: translateY(3px); box-shadow: 0 1px 0 #a07a45; }
+  .upg .num {
+    width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+    font-family: var(--font); font-size: 22px; color: #fff;
+    background: radial-gradient(circle at 35% 30%, #ffe07a, #ff9d1c 55%, #d96a00);
+    border: 3px solid #6b3300; text-shadow: 0 2px 0 rgba(0,0,0,.35);
+  }
+  .upg b { display: block; font-family: var(--font); font-weight: 400; font-size: 19px; line-height: 1.1; }
+  .upg span { font-size: 13px; font-weight: 800; }
+  .menu-best { font-family: var(--font); font-size: 18px !important; color: #b5651d; font-weight: 400 !important; }
+  .skill-next { font-size: 11px; font-weight: 800; color: #b9d8bf; margin-top: -2px; }
   .newbest { font-family: var(--font); color: #e67e00; font-size: 18px; }
 
   /* ---------- Controls ---------- */
@@ -182,7 +204,7 @@
 <body>
 <div id="app">
   <div class="hud" id="hud">
-    <div class="pill"><small>SCORE</small><span id="score">0</span></div>
+    <div class="pill"><small>SCORE</small><span id="score">0</span><i class="sep"></i><small>BEST</small><span id="best">0</span></div>
     <div class="pill"><small>WAVE</small><span id="wave">1</span></div>
     <div class="grow"></div>
     <div class="hearts" id="hearts"></div>
@@ -199,6 +221,7 @@
       <div class="panel">
         <div class="logo">RUNE RUNNER</div>
         <p>Enemy creeps march on your towers. Eat them before they get there, and they join your line! Watch out for your towers' cannonballs.</p>
+        <p class="menu-best">Best score: <span id="menuBest">0</span></p>
         <div class="heroes" id="heroList"></div>
         <button class="btn" id="startBtn">PLAY</button>
         <div class="row">
@@ -212,6 +235,14 @@
         <h2 style="color:#2f86e0;-webkit-text-stroke:1px #0d3d73;text-shadow:0 3px 0 #0d3d73">PAUSED</h2>
         <button class="btn" id="resumeBtn">RESUME</button>
         <button class="btn blue small" id="quitBtn">MAIN MENU</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="upgOv">
+      <div class="panel">
+        <h2 style="color:#e67e00;-webkit-text-stroke:1px #6b2c00;text-shadow:0 3px 0 #6b2c00">SKILL UPGRADE!</h2>
+        <p id="upgSub"></p>
+        <div class="upgs" id="upgList"></div>
       </div>
     </div>
 
@@ -245,6 +276,7 @@
         <span class="cd" id="skillCd"></span>
       </button>
       <div class="skill-name" id="skillName">SKILL</div>
+      <div class="skill-next" id="skillNext"></div>
     </div>
   </div>
 </div>
@@ -273,6 +305,26 @@
       desc: 'Shoot 3 cells ahead and catch every creep there', cd: 6000,
       icon: '<g stroke="#3a1d00" stroke-width="4.5" stroke-linecap="round" fill="none"><path d="M3 12h15M14 7l5 5-5 5M3 12l-1-3M3 12l-1 3"/></g><g stroke="#fff6d6" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M3 12h15M14 7l5 5-5 5M3 12l-1-3M3 12l-1 3"/></g>' },
   ];
+
+  // Skill upgrades: reached at these scores, one pick each
+  const UPGRADE_AT = [250, 750, 2250];
+  const UPGRADES = {
+    knight: [
+      { id: 'dur', name: 'Longer Shield', text: 'Shield lasts 1s longer' },
+      { id: 'cd', name: 'Quick Recharge', text: 'Cooldown 2s shorter' },
+      { id: 'special', name: 'Heat Wave', text: 'Shield also eats every creep next to you', once: true },
+    ],
+    witch: [
+      { id: 'dur', name: 'Deep Freeze', text: 'Freeze lasts 1s longer' },
+      { id: 'cd', name: 'Quick Recharge', text: 'Cooldown 2s shorter' },
+      { id: 'special', name: 'Frostbite', text: 'Frozen creeps give double points', once: true },
+    ],
+    ranger: [
+      { id: 'dur', name: 'Longbow', text: 'Volley reaches 1 cell further' },
+      { id: 'cd', name: 'Quick Draw', text: 'Cooldown 1s shorter' },
+      { id: 'special', name: 'Wide Volley', text: 'Also hits the cells on both sides of the arrow', once: true },
+    ],
+  };
 
   const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 
@@ -330,6 +382,7 @@
   let snake = null, prev = [], dir, queue = [], pendingGrow = 0;
   let creeps = [], towers = [], balls = [], particles = [], floaters = [], arrows = [];
   let score = 0, hearts = MAX_HEARTS, eaten = 0, wave = 1, combo = 0, comboUntil = 0;
+  let upg = { dur: 0, cd: 0, special: false }, upgLevel = 0, pendingUpg = 0, startBest = 0, bestAnnounced = false;
   let gameTime = 0, lastTick = 0, nextSpawn = 0, abilityReadyAt = 0;
   let shieldUntil = -1, frozenUntil = -1, invulnUntil = -1;
   let shakeUntil = 0, shakeAmp = 0, deathAt = 0, deathReason = '', lastWarn = -9999;
@@ -649,6 +702,7 @@
   function setupWorld() {
     towers = TOWER_SPOTS.map(s => ({ x: s.x, y: s.y, hp: TOWER_HP, cool: 0, hitAt: -9999, dead: false }));
     creeps = []; balls = []; particles = []; floaters = []; arrows = [];
+    upg = { dur: 0, cd: 0, special: false }; upgLevel = 0; pendingUpg = 0;
   }
 
   function newGame() {
@@ -659,6 +713,8 @@
     score = 0; hearts = MAX_HEARTS; eaten = 0; wave = 1; combo = 0; comboUntil = 0;
     gameTime = 0; lastTick = 0; nextSpawn = 600; abilityReadyAt = 0;
     shieldUntil = -1; frozenUntil = -1; invulnUntil = -1;
+    upg = { dur: 0, cd: 0, special: false }; upgLevel = 0; pendingUpg = 0;
+    startBest = best; bestAnnounced = false;
     for (let i = 0; i < 2; i++) spawnCreep();
     setState('playing');
     lastFrame = performance.now();
@@ -700,9 +756,15 @@
     combo = gameTime < comboUntil ? combo + 1 : 1;
     comboUntil = gameTime + 2500;
     const mult = Math.min(combo, 5);
-    const pts = 10 * mult;
+    let pts = 10 * mult;
+    if (hero().id === 'witch' && upg.special && gameTime < frozenUntil) pts *= 2; // Frostbite
     score += pts;
-    if (score > best) { best = score; store.set('best', best); }
+    if (score > best) {
+      best = score;
+      store.set('best', best);              // saved in this browser, survives reloads
+      if (startBest > 0 && !bestAnnounced) { bestAnnounced = true; showToast('NEW HIGH SCORE!'); }
+    }
+    while (upgLevel + pendingUpg < UPGRADE_AT.length && score >= UPGRADE_AT[upgLevel + pendingUpg]) pendingUpg++;
     burst(x + 0.5, y + 0.5, ['#ffe14d', '#ff8a3d', '#ffffff'], 10, 3);
     floater(x + 0.5, y + 0.2, mult > 1 ? `+${pts} x${mult}` : `+${pts}`, mult > 1 ? '#ffd23f' : '#ffffff');
     sfx.eat(Math.min(combo, 6));
@@ -844,30 +906,49 @@
     if (gameTime >= nextSpawn) { spawnCreep(); nextSpawn = gameTime + spawnInterval(); }
   }
 
+  const skillDur = () => hero().dur + upg.dur * 1000;
+  const skillCd = () => {
+    const h = hero();
+    return Math.max(h.cd / 2, h.cd - upg.cd * (h.id === 'ranger' ? 1000 : 2000));
+  };
+
   function useSkill() {
     if (state !== 'playing' || gameTime < abilityReadyAt) return;
     const h = hero();
     const head = snake[0];
     if (h.id === 'knight') {
-      shieldUntil = gameTime + h.dur;
+      shieldUntil = gameTime + skillDur();
+      if (upg.special) {   // Heat Wave: eat every creep around the hero
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const ci = creepAt(head.x + dx, head.y + dy);
+          if (ci >= 0) catchCreep(ci, head.x + dx, head.y + dy);
+        }
+      }
       burst(head.x + 0.5, head.y + 0.5, ['#ff6a00', '#ffd23f'], 16, 4);
     } else if (h.id === 'witch') {
-      frozenUntil = gameTime + h.dur;
+      frozenUntil = gameTime + skillDur();
       for (const c of creeps) burst(c.x + 0.5, c.y + 0.5, ['#bfe9ff', '#ffffff'], 6, 2.5);
       ring(head.x + 0.5, head.y + 0.5);
     } else {
       let ex = head.x, ey = head.y;
-      for (let i = 1; i <= 3; i++) {
+      const range = 3 + upg.dur;
+      const sides = upg.special ? [0, 1, -1] : [0];   // Wide Volley hits both sides too
+      for (let i = 1; i <= range; i++) {
         const x = head.x + dir.x * i, y = head.y + dir.y * i;
         if (!inBounds(x, y) || towerAt(x, y)) break;
         ex = x; ey = y;
-        const ci = creepAt(x, y);
-        if (ci >= 0) catchCreep(ci, x, y);
+        for (const s of sides) {
+          const cx = x + dir.y * s, cy = y + dir.x * s;
+          const ci = creepAt(cx, cy);
+          if (ci >= 0) catchCreep(ci, cx, cy);
+        }
       }
+      if (upg.special) for (const s of [1, -1])
+        arrows.push({ x0: head.x + 0.5 + dir.y * s, y0: head.y + 0.5 + dir.x * s, x1: ex + 0.5 + dir.x * 0.4 + dir.y * s, y1: ey + 0.5 + dir.y * 0.4 + dir.x * s, t0: gameTime });
       arrows.push({ x0: head.x + 0.5, y0: head.y + 0.5, x1: ex + 0.5 + dir.x * 0.4, y1: ey + 0.5 + dir.y * 0.4, t0: gameTime });
     }
     sfx.skill();
-    abilityReadyAt = gameTime + h.cd;
+    abilityReadyAt = gameTime + skillCd();
   }
 
   function die(reason) {
@@ -886,7 +967,7 @@
     $('stScore').textContent = score;
     $('stWave').textContent = wave;
     $('stEaten').textContent = eaten;
-    $('overBest').textContent = score > 0 && score >= best ? 'NEW HIGH SCORE!' : 'BEST: ' + best;
+    $('overBest').textContent = score > 0 && score > startBest ? 'NEW HIGH SCORE!' : 'BEST: ' + best;
     setState('over');
   }
 
@@ -1090,11 +1171,14 @@
     for (let i = 0; i < hs.length; i++) hs[i].classList.toggle('empty', i >= hearts);
 
     const h = hero();
-    setText('skillName', h.skill.toUpperCase());
+    setText('skillName', h.skill.toUpperCase() + (upgLevel ? ' ' + '★'.repeat(upgLevel) : ''));
+    setText('best', String(best));
+    const inGame = state !== 'menu';
+    setText('skillNext', inGame && upgLevel < UPGRADE_AT.length ? 'Upgrade at ' + UPGRADE_AT[upgLevel] : (inGame ? 'Fully upgraded' : ''));
     const btn = $('skillBtn');
     const active = state === 'playing' || state === 'paused';
     const remaining = active ? Math.max(0, abilityReadyAt - gameTime) : 0;
-    btn.style.setProperty('--p', active ? (remaining / h.cd * 100).toFixed(1) : 0);
+    btn.style.setProperty('--p', active ? (Math.min(1, remaining / skillCd()) * 100).toFixed(1) : 0);
     setText('skillCd', remaining > 0 ? String(Math.ceil(remaining / 1000)) : '');
     btn.classList.toggle('ready', active && remaining === 0);
   }
@@ -1104,11 +1188,36 @@
   // =====================================================
   //  STATE + LOOP
   // =====================================================
+  function openUpgrade() {
+    const h = hero();
+    const opts = UPGRADES[h.id].filter(o => !(o.once && upg[o.id]));
+    $('upgSub').textContent = `${UPGRADE_AT[upgLevel]} points! Pick an upgrade for ${h.skill} (${upgLevel + 1}/${UPGRADE_AT.length})`;
+    $('upgList').innerHTML = opts.map((o, i) =>
+      `<button class="upg" data-id="${o.id}"><span class="num">${i + 1}</span><span><b>${o.name}</b><span>${o.text}</span></span></button>`).join('');
+    $('upgList').querySelectorAll('.upg').forEach(b => b.onclick = () => pickUpgrade(b.dataset.id));
+    queue = [];
+    setState('upgrade');
+    sfx.wave();
+  }
+
+  function pickUpgrade(id) {
+    if (state !== 'upgrade') return;
+    if (id === 'special') upg.special = true; else upg[id]++;
+    upgLevel++; pendingUpg--;
+    lastTick = gameTime;                     // give a short moment before moving again
+    lastFrame = performance.now();
+    setState('playing');
+    showToast('SKILL UPGRADED!');
+    tone(880, 120, 'triangle', 0.05, 400);
+  }
+
   function setState(s) {
     state = s;
     $('menu').classList.toggle('hidden', s !== 'menu');
     $('pauseOv').classList.toggle('hidden', s !== 'paused');
     $('overOv').classList.toggle('hidden', s !== 'over');
+    $('upgOv').classList.toggle('hidden', s !== 'upgrade');
+    $('menuBest').textContent = best;
     updateHud();
   }
 
@@ -1131,6 +1240,7 @@
       if (state === 'playing') {
         updateWaves(); updateCreeps(); updateTowers(); updateBalls();
       }
+      if (state === 'playing' && pendingUpg > 0) openUpgrade();
       updateFx(dt);
     } else if (state === 'dying') {
       updateFx(dt);
@@ -1201,6 +1311,10 @@
   const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   document.addEventListener('keydown', e => {
     if (KEYMAP[e.code]) { e.preventDefault(); turn(KEYMAP[e.code]); }
+    else if (state === 'upgrade' && /^Digit[1-3]$/.test(e.code)) {
+      const b = $('upgList').children[+e.code.slice(5) - 1];
+      if (b) b.click();
+    }
     else if (e.code === 'Space') {
       e.preventDefault();
       if (state === 'playing') useSkill();
